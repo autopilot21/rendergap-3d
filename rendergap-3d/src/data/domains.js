@@ -24,7 +24,7 @@ export const DOMAINS = {
     step: '01',
     icon: GraduationCap,
     accent: '#38bdf8',
-    modelPath: '/models/education.glb',
+    modelPath: '/models/education-v5.glb',
     cssVars: {
       '--accent': '#38bdf8',
       '--accent-glow': 'rgba(56, 189, 248, 0.36)',
@@ -43,7 +43,7 @@ export const DOMAINS = {
     step: '02',
     icon: Glasses,
     accent: '#c084fc',
-    modelPath: '/models/vr.glb',
+    modelPath: '/models/vr-optimized.glb',
     cssVars: {
       '--accent': '#c084fc',
       '--accent-glow': 'rgba(192, 132, 252, 0.36)',

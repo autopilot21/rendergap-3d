@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ChevronRight, ChevronLeft } from 'lucide-react'
@@ -6,15 +6,6 @@ import Scene3D from '../3d/Scene3D'
 import { DOMAIN_ORDER } from '../../data/domains'
 
 gsap.registerPlugin(ScrollTrigger)
-
-const MOBILE_CHAPTER_ORDER_CLASSES = [
-  'order-1 lg:order-none',
-  'order-3 lg:order-none',
-  'order-4 lg:order-none',
-  'order-5 lg:order-none',
-  'order-6 lg:order-none',
-  'order-7 lg:order-none',
-]
 
 export default function StoryShowcase({
   activeDomain,
@@ -26,6 +17,38 @@ export default function StoryShowcase({
   t,
 }) {
   const containerRef = useRef(null)
+  const vrProgressRef = useRef(0)
+  const [isMobile, setIsMobile] = useState(() =>
+    window.matchMedia('(max-width: 1023px)').matches
+  )
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1023px)')
+    const update = () => setIsMobile(media.matches)
+    media.addEventListener('change', update)
+    update()
+    return () => media.removeEventListener('change', update)
+  }, [])
+  const [visibleStages, setVisibleStages] = useState({})
+  useEffect(() => {
+    if (!isMobile || !containerRef.current) return
+    const stages = [...containerRef.current.querySelectorAll('[data-mobile-stage]')]
+    const observer = new IntersectionObserver((entries) => {
+      setVisibleStages(previous => {
+        const next = { ...previous }
+        entries.forEach(entry => {
+          const domain = entry.target.dataset.mobileStage
+
+next[domain] = domain === 'vr'
+  ? entry.intersectionRatio >= 0.7
+  : entry.isIntersecting
+        })
+        return next
+      })
+    }, { threshold: [0, 0.7] })
+    stages.forEach(el => observer.observe(el))
+    return () => observer.disconnect()
+  }, [isMobile])
   const isRtl = lang === 'ar'
   const ChevronIcon = isRtl ? ChevronLeft : ChevronRight
 
@@ -43,14 +66,24 @@ export default function StoryShowcase({
 
       chapters.forEach((chapterEl) => {
         const domainId = chapterEl.getAttribute('data-story-domain')
+        if (domainId === 'vr' && !isMobile) {
+          ScrollTrigger.create({
+            trigger: chapterEl,
+            start: 'top 55%',
+            end: 'bottom 45%',
+            invalidateOnRefresh: true,
+            onUpdate: (self) => { vrProgressRef.current = self.progress },
+            onRefresh: (self) => { vrProgressRef.current = self.progress },
+          })
+        }
 
         ScrollTrigger.create({
           trigger: chapterEl,
           start: () => window.innerWidth < 1024
-            ? 'top 25%'
+            ? 'top 55%'
             : 'top 55%',
           end: () => window.innerWidth < 1024
-            ? 'bottom 25%'
+            ? 'bottom 55%'
             : 'bottom 45%',
           onToggle: (self) => {
             if (self.isActive) {
@@ -123,14 +156,12 @@ export default function StoryShowcase({
       if (resizeObserver) resizeObserver.disconnect()
       ctx.revert()
     }
-  }, [onScrollDomainChange, scrollProgressRef])
+  }, [onScrollDomainChange, scrollProgressRef, isMobile])
 
   return (
     <div ref={containerRef} className="relative w-full flex flex-col lg:block">
-      {/* Unboxed Floating 3D Hologram Globe Stage:
-          - Mobile (< lg): stacked cleanly below Education Hero copy (order-2, zero overlap)
-          - Desktop (>= lg): sticky right/end 50% floating above alternating #000/#0a0a0c bands (z-20) */}
-      <div className="order-2 relative w-full h-[300px] sm:h-[360px] bg-black pointer-events-none select-none lg:order-none lg:bg-transparent lg:absolute lg:inset-y-0 lg:end-0 lg:w-1/2 lg:h-auto lg:z-20">
+      {!isMobile && (
+      <div className="pointer-events-none select-none lg:absolute lg:inset-y-0 lg:end-0 lg:w-1/2 lg:h-auto lg:z-20">
         <div className="relative w-full h-full lg:sticky lg:top-[52px] lg:h-[calc(100vh-52px)] flex items-center justify-center overflow-hidden">
           <div
             aria-hidden="true"
@@ -139,6 +170,7 @@ export default function StoryShowcase({
           <Scene3D
             activeDomain={activeDomain}
             scrollProgressRef={scrollProgressRef}
+            vrProgressRef={vrProgressRef}
             mousePosRef={mousePosRef}
           />
           {activeDomain === 'education' && (
@@ -179,6 +211,7 @@ export default function StoryShowcase({
           )}
         </div>
       </div>
+      )}
 
       {/* 6 Sequential Full-Viewport Chapters (#000000 and #0a0a0c alternating) */}
       <div className="contents lg:block lg:relative lg:z-10">
@@ -187,14 +220,13 @@ export default function StoryShowcase({
           const isHero = index === 0
           const isEven = index % 2 === 1
           const HeadingTag = isHero ? 'h1' : 'h2'
-          const orderClass = MOBILE_CHAPTER_ORDER_CLASSES[index] || ''
 
           return (
             <section
               key={domainId}
               id={isHero ? 'hero' : `domain-${domainId}`}
               data-story-domain={domainId}
-              className={`${orderClass} relative flex items-center px-6 sm:px-10 lg:px-12 scroll-mt-[52px] transition-colors duration-500 ${
+              className={`relative flex flex-col lg:flex-row items-center px-6 sm:px-10 lg:px-12 scroll-mt-[52px] transition-colors duration-500 ${
                 isHero
                   ? 'min-h-0 pt-20 pb-0 sm:pt-24 sm:pb-0 lg:min-h-[100svh] lg:py-32'
                   : 'min-h-0 lg:min-h-[100svh] py-16 sm:py-20 lg:py-32'
@@ -225,6 +257,12 @@ export default function StoryShowcase({
                     {copy.headline}
                   </HeadingTag>
 
+                  {isMobile && domainId === 'vr' && (
+                    <div data-mobile-stage="vr" className="relative w-full h-[360px] sm:h-[440px] overflow-hidden pointer-events-none select-none">
+                      <Scene3D activeDomain="vr" scrollProgressRef={scrollProgressRef} vrProgressRef={vrProgressRef} mousePosRef={mousePosRef} paused={!visibleStages.vr} />
+                    </div>
+                  )}
+
                   <p className="text-base sm:text-lg lg:text-xl text-[#a1a1aa] font-normal leading-relaxed max-w-lg mx-auto lg:mx-0 mb-9">
                     {copy.subtitle}
                   </p>
@@ -251,6 +289,14 @@ export default function StoryShowcase({
                   </div>
                 </div>
               </div>
+
+
+              {isMobile && domainId === 'education' && (
+                <div data-mobile-stage="education" className="relative w-[calc(100%_+_3rem)] sm:w-[calc(100%_+_5rem)] h-[340px] sm:h-[400px] overflow-hidden pointer-events-none select-none">
+                  <Scene3D activeDomain="education" scrollProgressRef={scrollProgressRef} mousePosRef={mousePosRef} paused={!visibleStages.education} />
+                </div>
+              )}
+
             </section>
           )
         })}

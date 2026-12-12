@@ -6,6 +6,8 @@ import EducationHeroModel, { EducationFallbackMesh } from './EducationHeroModel'
 import { DEFAULT_DOMAIN, getDomainTheme } from '../../data/domains'
 import { EffectComposer, Bloom } from '@react-three/postprocessing' 
 import { BlendFunction } from 'postprocessing'
+import VRHeroModel from './VRHeroModel'
+import SceneTransition from './SceneTransition'
 
 class WebGLErrorBoundary extends Component {
   constructor(props) {
@@ -126,8 +128,10 @@ function StageCameraRig({ theme, scrollProgressRef, mousePosRef, isMobile }) {
 export default function Scene3D({
   activeDomain = DEFAULT_DOMAIN,
   scrollProgressRef,
+  vrProgressRef,
   mousePosRef,
   enabled = true,
+  paused = false,
 }) {
   const [isMobile, setIsMobile] = useState(false)
   const [contextLost, setContextLost] = useState(false)
@@ -157,13 +161,14 @@ export default function Scene3D({
       ) : (
         <WebGLErrorBoundary fallback={FallbackVisual}>
           <Canvas
+            frameloop={paused ? 'never' : 'always'}
             camera={{
               position: [0, 0.08, isMobile ? 7.8 : 7.2],
               fov: isMobile ? 44 : 40,
               near: 0.1,
               far: 100,
             }}
-            dpr={1}
+            dpr={isMobile ? 1.5 : 1}
             gl={{
               antialias: false,
               alpha: true,
@@ -190,14 +195,34 @@ export default function Scene3D({
               mousePosRef={mousePosRef}
               isMobile={isMobile}
             />
-            <Suspense fallback={<EducationFallbackMesh theme={theme} />}>
-              <EducationHeroModel
-                theme={theme}
-                scrollProgressRef={scrollProgressRef}
-                mousePosRef={mousePosRef}
-                isMobile={isMobile}
-              />
-            </Suspense>
+            <SceneTransition
+              activeDomain={activeDomain}
+              isMobile={isMobile}
+
+              education={
+                <Suspense fallback={<EducationFallbackMesh theme={theme} />}>
+                  <EducationHeroModel
+                    theme={getDomainTheme(
+                      activeDomain === 'vr' ? 'education' : activeDomain
+                    )}
+                    scrollProgressRef={scrollProgressRef}
+                    mousePosRef={mousePosRef}
+                    isMobile={isMobile}
+                  />
+                </Suspense>
+              }
+
+              vr={
+                <Suspense fallback={null}>
+                  <VRHeroModel
+                    paused={paused}
+                    progressRef={vrProgressRef}
+                    mousePosRef={mousePosRef}
+                    isMobile={isMobile}
+                  />
+                </Suspense>
+              }
+            />
 
               <EffectComposer
                 multisampling={0}
@@ -205,8 +230,8 @@ export default function Scene3D({
               >
                 <Bloom
                   blendFunction={BlendFunction.ADD}
-                  intensity={3.0}
-                  luminanceThreshold={0.4}
+                  intensity={activeDomain === 'vr' ? 0.6 : 3.0}
+                  luminanceThreshold={activeDomain === 'vr' ? 1.0 : 0.4}
                   luminanceSmoothing={0.3}
                   mipmapBlur
                   resolutionScale={isMobile ? 0.25 : 0.5}

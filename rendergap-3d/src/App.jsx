@@ -12,6 +12,7 @@ import { DEFAULT_DOMAIN, getDomainTheme } from './data/domains'
 import { translations } from './data/translations'
 import { setAudioTrack } from './utils/audioManager'
 
+
 gsap.registerPlugin(ScrollTrigger)
 
 export default function App() {
