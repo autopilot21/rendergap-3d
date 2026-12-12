@@ -4,6 +4,8 @@ import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import EducationHeroModel, { EducationFallbackMesh } from './EducationHeroModel'
 import { DEFAULT_DOMAIN, getDomainTheme } from '../../data/domains'
+import { EffectComposer, Bloom } from '@react-three/postprocessing' 
+import { BlendFunction } from 'postprocessing'
 
 class WebGLErrorBoundary extends Component {
   constructor(props) {
@@ -161,10 +163,11 @@ export default function Scene3D({
               near: 0.1,
               far: 100,
             }}
-            dpr={[1, 1.5]}
+            dpr={1}
             gl={{
-              antialias: true,
+              antialias: false,
               alpha: true,
+              premultipliedAlpha: false,
               powerPreference: isMobile ? 'default' : 'high-performance',
               failIfMajorPerformanceCaveat: false,
             }}
@@ -195,7 +198,24 @@ export default function Scene3D({
                 isMobile={isMobile}
               />
             </Suspense>
-          </Canvas>
+
+            {!isMobile && (
+              <EffectComposer
+                multisampling={0}
+                frameBufferType={THREE.HalfFloatType}
+              >
+                <Bloom
+                  blendFunction={BlendFunction.ADD}
+                  intensity={3}
+                  luminanceThreshold={0.4}
+                  luminanceSmoothing={0.3}
+                  mipmapBlur
+                  resolutionScale={0.5}
+                />
+              </EffectComposer>
+            )}
+
+            </Canvas>
         </WebGLErrorBoundary>
       )}
     </div>

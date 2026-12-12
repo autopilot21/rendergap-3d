@@ -46,8 +46,12 @@ export default function StoryShowcase({
 
         ScrollTrigger.create({
           trigger: chapterEl,
-          start: 'top 55%',
-          end: 'bottom 45%',
+          start: () => window.innerWidth < 1024
+            ? 'top 25%'
+            : 'top 55%',
+          end: () => window.innerWidth < 1024
+            ? 'bottom 25%'
+            : 'bottom 45%',
           onToggle: (self) => {
             if (self.isActive) {
               onScrollDomainChange(domainId)
@@ -130,7 +134,7 @@ export default function StoryShowcase({
         <div className="relative w-full h-full lg:sticky lg:top-[52px] lg:h-[calc(100vh-52px)] flex items-center justify-center overflow-hidden">
           <div
             aria-hidden="true"
-            className="absolute inset-0 accent-ambient-glow opacity-75 pointer-events-none"
+            className="absolute inset-0 accent-ambient-glow opacity-0 pointer-events-none"
           />
           <Scene3D
             activeDomain={activeDomain}
@@ -156,8 +160,8 @@ export default function StoryShowcase({
               data-story-domain={domainId}
               className={`${orderClass} relative flex items-center px-6 sm:px-10 lg:px-12 scroll-mt-[52px] transition-colors duration-500 ${
                 isHero
-                  ? 'min-h-0 pt-24 pb-8 sm:pt-28 sm:pb-10 lg:min-h-[100svh] lg:py-32'
-                  : 'min-h-[calc(100svh-52px)] lg:min-h-[100svh] py-20 sm:py-24 lg:py-32'
+                  ? 'min-h-0 pt-20 pb-0 sm:pt-24 sm:pb-0 lg:min-h-[100svh] lg:py-32'
+                  : 'min-h-0 lg:min-h-[100svh] py-16 sm:py-20 lg:py-32'
               } ${isEven ? 'bg-[#0a0a0c]' : 'bg-[#000000]'}`}
             >
               <div
