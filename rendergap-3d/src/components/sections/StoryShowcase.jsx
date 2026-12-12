@@ -141,6 +141,42 @@ export default function StoryShowcase({
             scrollProgressRef={scrollProgressRef}
             mousePosRef={mousePosRef}
           />
+          {activeDomain === 'education' && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 z-10 pointer-events-none hidden lg:block"
+            >
+              {/* Top HUD */}
+              <div className="absolute top-[15%] start-[10%]">
+                <div className="w-12 h-px bg-cyan-400/50 mb-3" />
+
+                <p className="text-[12px] font-mono tracking-[0.25em] text-cyan-400/90">
+                  {isRtl ? 'شبكة التعليم العالمية' : 'GLOBAL LEARNING NETWORK'}
+                </p>
+
+                <p className="text-[10px] font-mono tracking-widest text-cyan-400/60 mt-2">
+                  01 / EDUCATION
+                </p>
+              </div>
+
+              {/* Bottom HUD */}
+              <div className="absolute bottom-[15%] end-[10%] text-end">
+                <p className="text-[10px] font-mono tracking-[0.2em] text-cyan-400/70">
+                  {isRtl ? 'بيئة تعليمية تفاعلية' : 'INTERACTIVE LEARNING'}
+                </p>
+
+                <div className="flex items-center justify-end gap-2 mt-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+
+                  <span className="text-[9px] font-mono tracking-widest text-cyan-400/50">
+                    3D EXPERIENCE
+                  </span>
+                </div>
+
+                <div className="w-16 h-px bg-cyan-400/50 mt-3 ms-auto" />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

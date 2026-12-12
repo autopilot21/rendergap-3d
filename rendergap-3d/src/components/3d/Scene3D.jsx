@@ -199,21 +199,19 @@ export default function Scene3D({
               />
             </Suspense>
 
-            {!isMobile && (
               <EffectComposer
                 multisampling={0}
                 frameBufferType={THREE.HalfFloatType}
               >
                 <Bloom
                   blendFunction={BlendFunction.ADD}
-                  intensity={3}
+                  intensity={3.0}
                   luminanceThreshold={0.4}
                   luminanceSmoothing={0.3}
                   mipmapBlur
-                  resolutionScale={0.5}
+                  resolutionScale={isMobile ? 0.25 : 0.5}
                 />
               </EffectComposer>
-            )}
 
             </Canvas>
         </WebGLErrorBoundary>

@@ -94,7 +94,7 @@ export default function EducationHeroModel({
       geometries.push(geometry)
     }
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 12; i += 2) {
       const geometry = new THREE.TorusGeometry(
         radius, 0.003, 4, 96
       )
@@ -132,7 +132,96 @@ export default function EducationHeroModel({
 
     return positions
   }, [])
+  const nodePositions = useMemo(() => {
+    const cities = [
+      [30.0444, 31.2357],    // 0 Cairo
+      [51.5074, -0.1278],    // 1 London
+      [40.7128, -74.0060],   // 2 New York
+      [-23.5505, -46.6333],  // 3 Sao Paulo
+      [-33.9249, 18.4241],   // 4 Cape Town
+      [25.2048, 55.2708],    // 5 Dubai
+      [35.6762, 139.6503],   // 6 Tokyo
+      [1.3521, 103.8198],    // 7 Singapore
+      [-33.8688, 151.2093],  // 8 Sydney
+      [34.0522, -118.2437],  // 9 Los Angeles
+    ]
 
+    const radius = 2.06
+    const longitudeOffset = 0
+
+    const positions = cities.flatMap(([lat, lon]) => {
+      const phi = THREE.MathUtils.degToRad(90 - lat)
+      const theta = THREE.MathUtils.degToRad(
+        lon + longitudeOffset
+      )
+
+      return [
+        radius * Math.sin(phi) * Math.cos(theta),
+        radius * Math.cos(phi),
+        -radius * Math.sin(phi) * Math.sin(theta)
+      ]
+    })
+
+    return new Float32Array(positions)
+  }, [])
+  const { connectionPositions, connectionCurves } = useMemo(() => {
+    const positions = []
+    const curves = []
+
+    const routes = [
+      [0, 1], // Cairo - London
+      [1, 2], // London - New York
+      [2, 3], // New York - Sao Paulo
+      [3, 4], // Sao Paulo - Cape Town
+      [4, 5], // Cape Town - Dubai
+      [5, 7], // Dubai - Singapore
+      [7, 8], // Singapore - Sydney
+      [7, 6], // Singapore - Tokyo
+      [6, 9], // Tokyo - Los Angeles
+      [9, 2], // Los Angeles - New York
+    ]
+
+    for (const [i, j] of routes) {
+
+      const start = new THREE.Vector3().fromArray(nodePositions, i * 3)
+      const end = new THREE.Vector3().fromArray(nodePositions, j * 3)
+
+      const curve = new THREE.QuadraticBezierCurve3(
+        start,
+        start.clone().add(end).normalize().multiplyScalar(3.2),
+        end
+      )
+
+      curves.push(curve)
+
+      const points = curve.getPoints(32)
+
+      for (let k = 0; k < points.length - 1; k++) {
+        positions.push(...points[k].toArray())
+        positions.push(...points[k + 1].toArray())
+      }
+    }
+
+    return {
+      connectionPositions: new Float32Array(positions),
+      connectionCurves: curves
+    }
+  }, [nodePositions])
+  const pulseRef = useRef()
+  const pulseTimeRef = useRef(0)
+
+  const pulsePositions = useMemo(() => {
+    const positions = new Float32Array(connectionCurves.length * 3)
+
+    connectionCurves.forEach((curve, i) => {
+      curve.getPoint(i / connectionCurves.length)
+        .toArray(positions, i * 3)
+    })
+
+    return positions
+  }, [connectionCurves])
+
+  const pulseVector = useMemo(() => new THREE.Vector3(), [])
   const stageRef = useRef()
   const autoRotationRef = useRef(0)
   const orbitRef = useRef()
@@ -178,7 +267,7 @@ export default function EducationHeroModel({
         if (m.emissive) {
           m.emissive.set('#38bdf8')
         }
-        m.emissiveIntensity = 2.8
+        m.emissiveIntensity = isMobile ? 4.5 : 2.8
         m.color.set('#061522')
         m.toneMapped = false
 
@@ -221,7 +310,7 @@ export default function EducationHeroModel({
       normalizedGroup: wrapper,
       clonedMaterials: materialsList,
     }
-  }, [scene, gl])
+  }, [scene, gl, isMobile])
 
   useEffect(() => {
     holographicMaterialsRef.current = clonedMaterials
@@ -246,7 +335,27 @@ export default function EducationHeroModel({
     if (!prefersReducedMotion) {
       autoRotationRef.current += dt * 0.08
     }
+    if (pulseRef.current && !prefersReducedMotion) {
+      pulseTimeRef.current += dt * 0.35
 
+      const attribute =
+        pulseRef.current.geometry.attributes.position
+
+      connectionCurves.forEach((curve, i) => {
+        const t = (pulseTimeRef.current + i / connectionCurves.length) % 1
+
+        curve.getPoint(t, pulseVector)
+
+        attribute.setXYZ(
+          i,
+          pulseVector.x,
+          pulseVector.y,
+          pulseVector.z
+        )
+      })
+
+      attribute.needsUpdate = true
+    }
     const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-3.4 * dt)
 
     currentPrimary.current.lerp(targetPrimary, damp)
@@ -361,7 +470,84 @@ export default function EducationHeroModel({
     toneMapped={false}
   />
 </mesh>
-      
+      <points>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          args={[nodePositions, 3]}
+        />
+      </bufferGeometry>
+
+      <pointsMaterial
+        color="#67e8f9"
+        size={0.065}
+        transparent
+        opacity={1}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+      />
+    </points>
+    {/* Holographic Connection Lines */}
+    <lineSegments>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          args={[connectionPositions, 3]}
+        />
+      </bufferGeometry>
+
+      <lineBasicMaterial
+        color="#67e8f9"
+        transparent
+        opacity={0.65}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+      />
+    </lineSegments>
+    {/* Animated Data Pulses */}
+    <points ref={pulseRef} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          args={[pulsePositions, 3]}
+          usage={THREE.DynamicDrawUsage}
+        />
+      </bufferGeometry>
+
+      <shaderMaterial
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+        vertexShader={`
+          void main() {
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+
+            gl_PointSize = 65.0 / -mvPosition.z;
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `}
+        fragmentShader={`
+          void main() {
+            float dist = length(gl_PointCoord - vec2(0.5));
+
+            float glow = exp(-dist * dist * 18.0);
+            float edge = 1.0 - smoothstep(0.35, 0.5, dist);
+            float core = 1.0 - smoothstep(0.0, 0.15, dist);
+
+            vec3 color = mix(
+              vec3(0.1, 0.8, 1.0),
+              vec3(1.0),
+              core
+            );
+
+            gl_FragColor = vec4(color, glow * edge);
+          }
+        `}
+      />
+    </points>
       {/* Neon Orbital Rings */}
       <group ref={orbitRef}>
 
